@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>uThrive AI — System Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --surface2: #161c2e;
+    --border: #1e2a45;
+    --accent: #00d4aa;
+    --accent2: #4f7fff;
+    --accent3: #ff6b6b;
+    --accent4: #f7c948;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --user-color: #4f7fff;
+    --frontend-color: #00d4aa;
+    --api-color: #f7c948;
+    --ml-color: #a78bfa;
+    --data-color: #fb923c;
+    --db-color: #34d399;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 40px 24px;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79, 127, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79, 127, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    max-width: 1100px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    margin-bottom: 48px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .logo-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .logo-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.85); }
+  }
+
+  .tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: clamp(24px, 4vw, 36px);
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.1;
+    margin-bottom: 8px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 40px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+
+  /* DIAGRAM */
+  .diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Layer */
+  .layer {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin-bottom: 0;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .layer:nth-child(1) { animation-delay: 0.1s; }
+  .layer:nth-child(2) { animation-delay: 0.2s; }
+  .layer:nth-child(3) { animation-delay: 0.3s; }
+  .layer:nth-child(4) { animation-delay: 0.4s; }
+  .layer:nth-child(5) { animation-delay: 0.5s; }
+  .layer:nth-child(6) { animation-delay: 0.6s; }
+
+  .layer-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    width: 48px;
+    min-width: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+  }
+
+  .layer-content {
+    flex: 1;
+    padding: 24px 24px 24px 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .layer:last-child .layer-content { border-bottom: none; }
+
+  .layer-title {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    margin-bottom: 16px;
+    letter-spacing: 0.08em;
+  }
+
+  .nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  /* Node card */
+  .node {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    min-width: 160px;
+    flex: 1;
+    max-width: 240px;
+    position: relative;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+
+  .node:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .node.user { border-color: rgba(79, 127, 255, 0.4); }
+  .node.user:hover { border-color: var(--user-color); box-shadow: 0 8px 32px rgba(79, 127, 255, 0.15); }
+
+  .node.frontend { border-color: rgba(0, 212, 170, 0.3); }
+  .node.frontend:hover { border-color: var(--frontend-color); box-shadow: 0 8px 32px rgba(0, 212, 170, 0.12); }
+
+  .node.api { border-color: rgba(247, 201, 72, 0.3); }
+  .node.api:hover { border-color: var(--api-color); box-shadow: 0 8px 32px rgba(247, 201, 72, 0.12); }
+
+  .node.ml { border-color: rgba(167, 139, 250, 0.3); }
+  .node.ml:hover { border-color: var(--ml-color); box-shadow: 0 8px 32px rgba(167, 139, 250, 0.12); }
+
+  .node.data { border-color: rgba(251, 146, 60, 0.3); }
+  .node.data:hover { border-color: var(--data-color); box-shadow: 0 8px 32px rgba(251, 146, 60, 0.12); }
+
+  .node.db { border-color: rgba(52, 211, 153, 0.3); }
+  .node.db:hover { border-color: var(--db-color); box-shadow: 0 8px 32px rgba(52, 211, 153, 0.12); }
+
+  .node-icon {
+    font-size: 20px;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .node-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .node-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .node-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .badge-free { background: rgba(52, 211, 153, 0.15); color: #34d399; }
+  .badge-poc { background: rgba(79, 127, 255, 0.15); color: #4f7fff; }
+  .badge-mvp { background: rgba(247, 201, 72, 0.15); color: #f7c948; }
+
+  /* Arrow row between layers */
+  .arrow-row {
+    display: flex;
+    align-items: center;
+    padding-left: 48px;
+    height: 36px;
+    position: relative;
+  }
+
+  .arrow-line {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .arrow-line::before, .arrow-line::after {
+    content: '';
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), var(--border), transparent);
+    flex: 1;
+  }
+
+  .arrow-symbol {
+    color: var(--accent);
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  /* Flow description box */
+  .flow-section {
+    margin-top: 48px;
+    animation: fadeUp 0.5s 0.7s ease both;
+  }
+
+  .flow-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 20px;
+    letter-spacing: 0.04em;
+  }
+
+  .flow-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+
+  .flow-step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    gap: 12px;
+  }
+
+  .step-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(0, 212, 170, 0.08);
+    border: 1px solid rgba(0, 212, 170, 0.2);
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+
+  .step-content {}
+  .step-name { font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+  .step-desc { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; line-height: 1.5; }
+
+  /* Cost bar */
+  .cost-bar {
+    margin-top: 40px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: center;
+    animation: fadeUp 0.5s 0.8s ease both;
+  }
+
+  .cost-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .cost-value {
+    font-size: 24px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .cost-divider {
+    width: 1px;
+    height: 48px;
+    background: var(--border);
+  }
+
+  .phase-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+
+  .phase-pill {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    border: 1px solid;
+  }
+
+  .pill-poc {
+    background: rgba(79, 127, 255, 0.08);
+    border-color: rgba(79, 127, 255, 0.3);
+    color: #4f7fff;
+  }
+
+  .pill-mvp {
+    background: rgba(247, 201, 72, 0.08);
+    border-color: rgba(247, 201, 72, 0.3);
+    color: #f7c948;
+  }
+
+  .pill-prod {
+    background: rgba(167, 139, 250, 0.08);
+    border-color: rgba(167, 139, 250, 0.3);
+    color: #a78bfa;
+  }
+
+  footer {
+    margin-top: 40px;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    animation: fadeUp 0.5s 0.9s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 640px) {
+    .node { max-width: 100%; }
+    .cost-divider { display: none; }
+    .layer-label { width: 32px; min-width: 32px; font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo-row">
+      <div class="logo-dot"></div>
+      <span class="tag">Engine 1 — Predictive Bill Modelling</span>
+    </div>
+    <h1>uThrive AI<br>System Architecture</h1>
+    <p class="subtitle">Technical flow from user input to forecast output — PoC scope</p>
+  </header>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#4f7fff"></div>User Layer</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#00d4aa"></div>Frontend</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f7c948"></div>API Layer</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#a78bfa"></div>ML Models</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#fb923c"></div>Data Sources</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#34d399"></div>Database</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(79,127,255,0.5)"></div>PoC scope</div>
+    <div class="legend-item"><div class="legend-dot" style="background:rgba(247,201,72,0.5)"></div>MVP only</div>
+  </div>
+
+  <!-- DIAGRAM -->
+  <div class="diagram">
+
+    <!-- Layer 1: User -->
+    <div class="layer">
+      <div class="layer-label" style="color:#4f7fff">User</div>
+      <div class="layer-content">
+        <div class="layer-title">// Who is interacting with the system</div>
+        <div class="nodes">
+          <div class="node user">
+            <span class="node-icon">🧑‍💻</span>
+            <div class="node-name">End User</div>
+            <div class="node-desc">Enters annual bill + postcode. Views 12-month forecast.</div>
+          </div>
+          <div class="node user">
+            <span class="node-icon">📄</span>
+            <div class="node-name">Bill Upload (PDF)</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Optional. OCR extracts usage, supplier, region automatically.</div>
+          </div>
+          <div class="node user">
+            <span class="node-icon">🔔</span>
+            <div class="node-name">Email Alerts</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Triggered on Ofgem price cap announcements. Personalised impact.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">
+      <div class="arrow-line"><span class="arrow-symbol">↓</span> HTTPS request / form submit</div>
+    </div>
+
+    <!-- Layer 2: Frontend -->
+    <div class="layer">
+      <div class="layer-label" style="color:#00d4aa">Frontend</div>
+      <div class="layer-content">
+        <div class="layer-title">// What the user sees — React app served from CDN</div>
+        <div class="nodes">
+          <div class="node frontend">
+            <span class="node-icon">📝</span>
+            <div class="node-name">Input Form</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Annual usage (kWh) or bill (£). Postcode. Validates format client-side.</div>
+          </div>
+          <div class="node frontend">
+            <span class="node-icon">📈</span>
+            <div class="node-name">Forecast Chart</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">12-month line chart with p10/p50/p90 confidence bands. Built with Recharts.</div>
+          </div>
+          <div class="node frontend">
+            <span class="node-icon">🎯</span>
+            <div class="node-name">Scenario Cards</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Best / Base / Worst case with probabilities and plain-English explanation.</div>
+          </div>
+          <div class="node frontend">
+            <span class="node-icon">⚡</span>
+            <div class="node-name">Decision Panel</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">"Wait until July to switch." Switching timing recommendation with expected saving.</div>
+          </div>
+          <div class="node frontend">
+            <span class="node-icon">💳</span>
+            <div class="node-name">Stripe Checkout</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">£2.49/month subscription. Creates user account and enables premium features.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">
+      <div class="arrow-line"><span class="arrow-symbol">↓</span> POST /api/v1/forecast — JSON payload</div>
+    </div>
+
+    <!-- Layer 3: API -->
+    <div class="layer">
+      <div class="layer-label" style="color:#f7c948">API</div>
+      <div class="layer-content">
+        <div class="layer-title">// FastAPI backend — receives requests, orchestrates models, returns JSON</div>
+        <div class="nodes">
+          <div class="node api">
+            <span class="node-icon">🗺️</span>
+            <div class="node-name">Postcode → Region</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Maps UK postcode to Ofgem distribution region (North West, London, etc.).</div>
+          </div>
+          <div class="node api">
+            <span class="node-icon">🔮</span>
+            <div class="node-name">POST /forecast</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Core endpoint. Triggers ensemble model + Monte Carlo. Returns 12-month forecast JSON.</div>
+          </div>
+          <div class="node api">
+            <span class="node-icon">🔀</span>
+            <div class="node-name">POST /decision</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Switching optimisation. Evaluates variable vs. fixed paths. Returns timing recommendation.</div>
+          </div>
+          <div class="node api">
+            <span class="node-icon">⚡</span>
+            <div class="node-name">Redis Cache</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Caches common forecast patterns (3000 kWh, North West, variable). 24hr TTL. 60%+ hit rate target.</div>
+          </div>
+          <div class="node api">
+            <span class="node-icon">⏳</span>
+            <div class="node-name">Celery Queue</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Async Monte Carlo jobs. Returns approximate result immediately, updates when precise result is ready.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">
+      <div class="arrow-line"><span class="arrow-symbol">↓</span> Model inference — in-memory (pre-loaded on startup)</div>
+    </div>
+
+    <!-- Layer 4: ML -->
+    <div class="layer">
+      <div class="layer-label" style="color:#a78bfa">ML Models</div>
+      <div class="layer-content">
+        <div class="layer-title">// Machine learning pipeline — trained offline, loaded into memory</div>
+        <div class="nodes">
+          <div class="node ml">
+            <span class="node-icon">📉</span>
+            <div class="node-name">Prophet Model</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Handles seasonality + known events (price cap dates). Fast to train. Primary model for PoC.</div>
+          </div>
+          <div class="node ml">
+            <span class="node-icon">📊</span>
+            <div class="node-name">ARIMA / SARIMA</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Time series model for quarterly price cap trends. Seasonal period = 4 quarters.</div>
+          </div>
+          <div class="node ml">
+            <span class="node-icon">🧮</span>
+            <div class="node-name">Multivariate Regression</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Gas price, HDD, demand, lagged price cap. Strongest predictor of price direction.</div>
+          </div>
+          <div class="node ml">
+            <span class="node-icon">⚖️</span>
+            <div class="node-name">Ensemble Combiner</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Weighted average: 35% ARIMA, 45% Regression, 20% Prophet. Weights optimised via backtesting.</div>
+          </div>
+          <div class="node ml">
+            <span class="node-icon">🎲</span>
+            <div class="node-name">Monte Carlo Sim</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">1,000 scenarios (PoC) → 10,000 (MVP). Varies gas price + temperature. Generates p10/p50/p90 bands.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">
+      <div class="arrow-line"><span class="arrow-symbol">↓</span> Scheduled ingestion pipelines — cron jobs / Airflow</div>
+    </div>
+
+    <!-- Layer 5: Data Sources -->
+    <div class="layer">
+      <div class="layer-label" style="color:#fb923c">Data Sources</div>
+      <div class="layer-content">
+        <div class="layer-title">// External data that feeds the models — ingested and cleaned</div>
+        <div class="nodes">
+          <div class="node data">
+            <span class="node-icon">🏛️</span>
+            <div class="node-name">Ofgem Price Caps</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Historical + announced future caps. Public CSVs. Manual refresh for PoC, automated for MVP.</div>
+          </div>
+          <div class="node data">
+            <span class="node-icon">⛽</span>
+            <div class="node-name">NBP Gas Prices</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">UK National Balancing Point. Historical via Quandl/EIA free tier. Daily feed for MVP.</div>
+          </div>
+          <div class="node data">
+            <span class="node-icon">🌡️</span>
+            <div class="node-name">Met Office Weather</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Historical temperature data → Heating Degree Days (HDD). Regional UK data.</div>
+          </div>
+          <div class="node data">
+            <span class="node-icon">⚡</span>
+            <div class="node-name">ELEXON Demand</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">National grid demand data. Public API. Adds signal for high-demand periods.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">
+      <div class="arrow-line"><span class="arrow-symbol">↓</span> Validated, cleaned, feature-engineered data</div>
+    </div>
+
+    <!-- Layer 6: Database -->
+    <div class="layer">
+      <div class="layer-label" style="color:#34d399">Database</div>
+      <div class="layer-content">
+        <div class="layer-title">// Persistent storage — what lives on disk</div>
+        <div class="nodes">
+          <div class="node db">
+            <span class="node-icon">🗄️</span>
+            <div class="node-name">PostgreSQL / Supabase</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">Price cap history, gas prices, weather data, feature-engineered training data. Supabase free tier for PoC.</div>
+          </div>
+          <div class="node db">
+            <span class="node-icon">📦</span>
+            <div class="node-name">Trained Model Files</div>
+            <div class="node-badge badge-poc">PoC</div>
+            <div class="node-desc">.pkl files stored on server. Pre-loaded into memory on startup. Retrained monthly.</div>
+          </div>
+          <div class="node db">
+            <span class="node-icon">👤</span>
+            <div class="node-name">User Accounts</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">User profiles, subscription status, saved forecasts, alert preferences.</div>
+          </div>
+          <div class="node db">
+            <span class="node-icon">⏱️</span>
+            <div class="node-name">TimescaleDB Extension</div>
+            <div class="node-badge badge-mvp">MVP</div>
+            <div class="node-desc">Time-series optimisation layer on top of Postgres. Needed at scale for fast range queries.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end diagram -->
+
+  <!-- Flow steps -->
+  <div class="flow-section">
+    <div class="flow-title">Request lifecycle — what happens when a user clicks "Get My Forecast"</div>
+    <div class="flow-steps">
+      <div class="flow-step">
+        <div class="step-num">01</div>
+        <div class="step-content">
+          <div class="step-name">User submits form</div>
+          <div class="step-desc">Annual usage + postcode sent as JSON to POST /api/v1/forecast</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">02</div>
+        <div class="step-content">
+          <div class="step-name">Region mapping</div>
+          <div class="step-desc">Postcode → Ofgem distribution region (e.g. M15 → North West)</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">03</div>
+        <div class="step-content">
+          <div class="step-name">Load context data</div>
+          <div class="step-desc">Fetch latest gas prices, weather, price cap schedule from DB</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">04</div>
+        <div class="step-content">
+          <div class="step-name">Run model</div>
+          <div class="step-desc">Prophet (PoC) or ensemble (MVP) generates 12-month point forecast</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">05</div>
+        <div class="step-content">
+          <div class="step-name">Monte Carlo</div>
+          <div class="step-desc">1k–10k simulations vary gas price + temp → p10 / p50 / p90 bands</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">06</div>
+        <div class="step-content">
+          <div class="step-name">Decision engine</div>
+          <div class="step-desc">Evaluates variable vs. fixed paths → optimal switching month</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">07</div>
+        <div class="step-content">
+          <div class="step-name">Return JSON</div>
+          <div class="step-desc">12 months of predictions + scenarios + recommendation returned in ~2–4s</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">08</div>
+        <div class="step-content">
+          <div class="step-name">Render UI</div>
+          <div class="step-desc">React renders chart, scenario cards, and decision panel from JSON</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cost summary -->
+  <div class="cost-bar">
+    <div>
+      <div class="cost-label">PoC Budget</div>
+      <div class="cost-value">$5,000</div>
+    </div>
+    <div class="cost-divider"></div>
+    <div>
+      <div class="cost-label">Timeline</div>
+      <div class="cost-value">~2 wks</div>
+    </div>
+    <div class="cost-divider"></div>
+    <div>
+      <div class="cost-label">Phase</div>
+      <div class="phase-pills">
+        <div class="phase-pill pill-poc">PoC — $5k / 2 weeks</div>
+        <div class="phase-pill pill-mvp">MVP — +$25–35k / +8 weeks</div>
+        <div class="phase-pill pill-prod">Production — quoted after MVP</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    uThrive AI · Engine 1: Predictive Bill Modelling · Architecture v1.0 · Nova R&D — Feb 2026
+  </footer>
+
+</div>
+</body>
+</html>
